@@ -1,0 +1,45 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check files
+        run: |
+          for f in index.html atlantes.keystore make_project.sh; do
+            if [ ! -f "$f" ]; then
+              echo "::error::الملف $f غير موجود في المجلد الرئيسي للمستودع"
+              ls -la
+              exit 1
+            fi
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Generate Android project
+        run: bash make_project.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build release APK
+        working-directory: atlantes-app
+        run: gradle assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp atlantes-app/app/build/outputs/apk/release/app-release.apk Atlantes.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atlantes-APK
+          path: Atlantes.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Atlantes v1.${{ github.run_number }}
+          files: Atlantes.apk
